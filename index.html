@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MYBC — editable content calendar (July 2026)</title>
+<style>
+  :root{
+    --bg:#0e0e1a; --surface:#16162a; --surface-2:#1d1d36;
+    --ink:#f3f3fb; --ink-dim:#a6a6c6; --ink-faint:#6f6f93;
+    --line:rgba(255,255,255,0.08); --line-2:rgba(255,255,255,0.14);
+    --x:#a79efb; --ig:#ef8ab0; --fbm:#6db1ee; --fbs:#5ed3a5; --tg:#f0922e;
+    --radius:12px; --radius-sm:8px;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    --mono:"SF Mono",ui-monospace,"Roboto Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5;padding:28px 24px 64px;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1280px;margin:0 auto;}
+  header{margin-bottom:14px;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px;}
+  h1{font-size:27px;font-weight:600;letter-spacing:-0.5px;margin-bottom:4px;}
+  .sub{color:var(--ink-dim);font-size:13.5px;}
+
+  .toolbar{position:sticky;top:0;z-index:20;background:rgba(14,14,26,0.92);backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0;margin:10px 0 6px;border-bottom:1px solid var(--line);}
+  .toolbar label{font-size:11px;color:var(--ink-faint);margin-right:4px;}
+  select,button{font-family:var(--sans);font-size:12.5px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink);padding:6px 10px;cursor:pointer;}
+  select:focus,button:focus{outline:2px solid var(--x);}
+  button:hover{background:#27274a;}
+  .saved{font-size:11.5px;color:var(--fbs);opacity:0;transition:opacity .3s;font-family:var(--mono);}
+  .saved.show{opacity:1;}
+  .saved.err{color:#e5735f;}
+  .spacer{flex:1;}
+
+  .legend{display:flex;flex-wrap:wrap;gap:8px 12px;margin:8px 0 4px;font-size:11px;color:var(--ink-dim);}
+  .legend .k{display:flex;align-items:center;gap:6px;}
+  .dot{width:10px;height:10px;border-radius:3px;}
+  .hint{font-size:11.5px;color:var(--ink-faint);margin:8px 2px 18px;line-height:1.6;}
+  .hint b{color:var(--ink-dim);}
+
+  .weekrow{display:flex;align-items:center;gap:14px;margin:22px 0 10px;}
+  .weekrow .wk{font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-faint);}
+  .weekrow .hr{flex:1;height:1px;background:var(--line);}
+
+  .day{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px 8px;margin-bottom:10px;}
+  .day.weekend{background:var(--surface-2);}
+  .dayhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:0 2px;}
+  .dayhead .dlabel{font-size:14px;font-weight:600;}
+  .dayhead .dlabel span{color:var(--ink-faint);font-weight:400;font-size:12.5px;margin-left:6px;}
+  .dtag{font-family:var(--mono);font-size:9px;letter-spacing:0.6px;text-transform:uppercase;padding:3px 8px;border-radius:5px;color:var(--ink-faint);background:rgba(255,255,255,0.05);}
+  .dtag.peak{color:var(--sb);background:rgba(55,138,221,0.16);}
+
+  table{width:100%;border-collapse:collapse;}
+  tr.post{border-top:1px solid var(--line);}
+  tr.post:first-child{border-top:none;}
+  td{padding:4px 6px;vertical-align:middle;font-size:12px;}
+  td.plat{width:140px;}
+  .pchip{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:20px;}
+  .pchip.x{color:var(--x);background:rgba(127,119,221,0.16);}
+  .pchip.ig{color:var(--ig);background:rgba(212,83,126,0.16);}
+  .pchip.fbm{color:var(--fbm);background:rgba(55,138,221,0.16);}
+  .pchip.fbs{color:var(--fbs);background:rgba(29,158,117,0.16);}
+  .pchip.tg{color:var(--tg);background:rgba(240,146,46,0.16);}
+  td.slot{width:84px;}
+  td.slot select.kind{width:80px;font-size:10px;padding:3px 5px;font-family:var(--mono);color:var(--ink-dim);}
+  td.type input{width:100%;}
+  td.time{width:58px;}
+  td.time input{width:52px;text-align:center;font-family:var(--mono);font-size:11px;}
+  td.status{width:110px;}
+  td.status select.st{width:108px;padding:4px 6px;font-size:11.5px;}
+  td.status select.st[data-v="Posted"]{color:var(--fbs);}
+  td.status select.st[data-v="Scheduled"]{color:var(--sb);}
+  td.status select.st[data-v="In design"]{color:var(--ig);}
+  td.status select.st[data-v="Skipped"]{color:var(--ink-faint);}
+  td.creative{width:56px;text-align:center;}
+  td.notes input{width:100%;}
+  td.del{width:26px;text-align:center;}
+
+  input{background:transparent;border:1px solid transparent;border-radius:6px;color:var(--ink);font-family:var(--sans);font-size:12px;padding:4px 6px;}
+  input:hover{border-color:var(--line);}
+  input:focus{outline:none;border-color:var(--x);background:rgba(127,119,221,0.08);}
+  td.notes input::placeholder{color:var(--ink-faint);opacity:0.6;}
+
+  .add-img{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;border:1px dashed var(--line-2);background:rgba(255,255,255,0.02);color:var(--ink-faint);font-size:18px;cursor:pointer;line-height:1;}
+  .add-img:hover{border-color:var(--x);color:var(--x);background:rgba(127,119,221,0.08);}
+  .add-img.busy{opacity:0.5;pointer-events:none;}
+  .thumb-wrap{position:relative;display:inline-block;}
+  img.thumb{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line-2);cursor:pointer;display:block;}
+  .rm-img{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:#2a2a44;border:1px solid var(--line-2);color:var(--ink-dim);font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
+  .rm-img:hover{background:#c0392b;color:#fff;}
+  .del-btn{background:none;border:none;color:var(--ink-faint);font-size:14px;cursor:pointer;padding:3px 5px;border-radius:5px;line-height:1;}
+  .del-btn:hover{color:#fff;background:#c0392b;}
+
+  tr.promo td{background:rgba(240,146,46,0.07);}
+  tr.hide{display:none;}
+
+  .addbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);}
+  .addbar .lbl{font-size:10px;color:var(--ink-faint);font-family:var(--mono);letter-spacing:0.5px;margin-right:2px;text-transform:uppercase;}
+  .ab{font-size:11px;padding:4px 10px;border-radius:20px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-weight:600;}
+  .ab:hover{background:#23233f;}
+  .ab.x{color:var(--x);} .ab.ig{color:var(--ig);} .ab.fbm{color:var(--fbm);} .ab.fbs{color:var(--fbs);} .ab.tg{color:var(--tg);}
+
+  #lightbox{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;z-index:100;padding:30px;}
+  #lightbox.show{display:flex;}
+  #lightbox img{max-width:90vw;max-height:90vh;border-radius:10px;box-shadow:0 12px 50px rgba(0,0,0,0.6);}
+  #lightbox .lb-close{position:absolute;top:18px;right:24px;font-size:30px;color:#fff;cursor:pointer;background:none;border:none;}
+
+  #loading{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:200;font-family:var(--mono);font-size:12px;letter-spacing:1px;color:var(--ink-faint);}
+  #loading.hide{display:none;}
+
+  footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-faint);line-height:1.7;}
+  footer b{color:var(--ink-dim);}
+
+  @media print{
+    body{background:#fff;color:#111;padding:0;}
+    .toolbar,.addbar,.del,.del-btn{display:none;} .day{break-inside:avoid;}
+    input,select{color:#111;border:none;background:transparent;-webkit-appearance:none;appearance:none;}
+    .add-img{display:none;}
+  }
+  @media (max-width:880px){
+    td.plat{width:auto;} table,tbody,tr,td{display:block;}
+    tr.post{padding:6px 0;}
+    td{padding:2px 4px;}
+    td.creative,td.del{text-align:left;}
+  }
+</style>
+</head>
+<body>
+<div id="loading">connecting…</div>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Cloud-synced · shared · July 2026 · UTC</div>
+    <h1>MYBC.GAME — editable content calendar</h1>
+    <p class="sub">Add or delete posts on any page (incl. multiple Telegram promos) · edit fields · attach PNGs · set status — saved to the cloud &amp; shared live with everyone who has the link</p>
+  </header>
+
+  <div class="toolbar">
+    <span><label>Platform</label>
+      <select id="fPlat">
+        <option value="">All platforms</option>
+        <option value="x">X — MYBC</option>
+        <option value="ig">Instagram — MYBC</option>
+        <option value="fbm">Facebook — MYBC</option>
+        <option value="fbs">Facebook — sport news</option>
+        <option value="tg">Telegram — promo</option>
+      </select>
+    </span>
+    <span><label>Status</label>
+      <select id="fStatus">
+        <option value="">All statuses</option>
+        <option>Planned</option><option>In design</option><option>Scheduled</option><option>Posted</option><option>Skipped</option>
+      </select>
+    </span>
+    <span class="spacer"></span>
+    <span class="saved" id="saved">saved ✓</span>
+    <button onclick="exportCSV()">⬇ Export CSV</button>
+    <button onclick="window.print()">🖨 Print / PDF</button>
+    <button onclick="resetEdits()">↺ Reset to default</button>
+  </div>
+
+  <div class="legend">
+    <span class="k"><span class="dot" style="background:var(--x)"></span>X — MYBC</span>
+    <span class="k"><span class="dot" style="background:var(--ig)"></span>Instagram</span>
+    <span class="k"><span class="dot" style="background:var(--fbm)"></span>Facebook</span>
+    <span class="k"><span class="dot" style="background:var(--fbs)"></span>Sport news</span>
+    <span class="k"><span class="dot" style="background:var(--tg)"></span>Telegram promo</span>
+  </div>
+  <p class="hint"><b>Add posts:</b> use the colored <b>+ buttons</b> at the bottom of each day to add a post to that page — add as many Telegram promos (or any page's posts) as you need. <b>Delete</b> any row with the ✕ on its right. <b>Edit:</b> change the kind (Post / Story / Promo), content type, time, status, notes, or attach a PNG (＋ in Creative; click thumb to enlarge). <b>Everything saves to the cloud automatically</b> and syncs live to anyone else who has this page open. <b>Export CSV</b> for a spreadsheet copy; <b>Reset to default</b> restores the original plan for everyone.</p>
+
+  <div id="cal"></div>
+
+  <footer>
+    <b>Safety model.</b> Meta pages carry no offers — brand identity leads, with games &amp; sportsbook as content. Promotions live on the opt-in Telegram channel (18+ &amp; T&amp;Cs). Sport news page stays sport-only. Times (UTC) are templates — tune to your analytics. 18+ · play responsibly · licensed markets only.
+  </footer>
+</div>
+
+<div id="lightbox"><button class="lb-close" onclick="closeLB()">✕</button><img id="lbImg" src="" alt="creative preview"></div>
+<input type="file" id="fileInput" accept="image/*" style="display:none">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ============================================================
+   Supabase config  — rows table + public image bucket
+   ============================================================ */
+var SUPABASE_URL  = 'https://dizbbweiokvskpuwpdtu.supabase.co';
+var SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpemJid2Vpb2t2c2twdXdwZHR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4MjUwOTUsImV4cCI6MjA5MjQwMTA5NX0.QXqMbbhXAMPiIowCGgoQtrQmYN9zrEzqkQRKhnv_CBg';
+var TABLE  = 'mybc_calendar_rows';
+var BUCKET = 'calendar-images';
+var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+/* ---- default plan template ---- */
+var T = {
+ 0:{x:[['post','Sportsbook — Sunday slate lines','12:00'],['post','Brand — community / culture','15:00'],['post','Engagement — poll','18:00'],['post','Brand — week wrap / identity','22:00']],
+    ig:[['post','Brand — community / culture','15:00'],['post','Brand — week wrap / identity','19:00'],['story','Slate poll','13:00'],['story','UGC','17:00'],['story','Results recap','21:00']],
+    fbm:[['post','Brand — community / culture','18:00'],['story','Results recap','20:00']],
+    fbs:[['post','Match promo','11:00'],['post','Post-match','16:00'],['post','Sport news — weekly wrap','20:00'],['story','Poll','14:00'],['story','Recap','19:00']],
+    tg:[['promo','Promotion — Sunday reload / spins · 18+ · T&Cs','15:00']]},
+ 1:{x:[['post','Brand — identity / tagline','09:00'],['post','Sportsbook — weekend results','14:00'],['post','Engagement — poll','18:00'],['post','Brand — lifestyle / culture','22:00']],
+    ig:[['post','Brand — identity / lifestyle','17:00'],['story','Poll','11:00'],['story','Brand aesthetic','15:00'],['story','Game teaser','20:00']],
+    fbm:[['post','Brand — identity','14:00'],['story','Poll','19:00']],
+    fbs:[['post','Post-match — weekend recap','10:00'],['post','Sport news — athlete feature','16:00'],['story','Quiz','13:00']],
+    tg:[['promo','Promotion — weekly reload offer · 18+ · T&Cs','12:00']]},
+ 2:{x:[['post','Brand — brand world / aesthetic','09:00'],['post','Casino game — gameplay clip','14:00'],['post','Engagement — quiz / meme','18:00'],['post','Brand — POV / attitude','22:00']],
+    ig:[['post','Casino game — game of the week','17:00'],['story','Quiz sticker','11:00'],['story','Brand','15:00'],['story','UGC reshare','20:00']],
+    fbm:[['post','Casino game — game spotlight','14:00'],['story','Brand','19:00']],
+    fbs:[['post','Sport news — transfers / gossip','10:00'],['post','Quiz','16:00'],['story','Poll','13:00']],
+    tg:[['promo','Promotion — free spins drop · 18+ · T&Cs','12:00']]},
+ 3:{x:[['post','Casino game — new game launch','09:00'],['post','Brand — culture / lifestyle','14:00'],['post','Engagement — interactive','18:00'],['post','Brand — community spotlight','22:00']],
+    ig:[['post','Brand — brand world / culture','17:00'],['story','Gameplay sneak peek','11:00'],['story','Poll','15:00'],['story','Sportsbook odds','20:00']],
+    fbm:[['post','Brand — brand world / culture','14:00'],['story','Game feature','19:00']],
+    fbs:[['post','Sport news — athlete feature','10:00'],['post','Match promo — midweek fixtures','16:00'],['story','Quiz','13:00']],
+    tg:[['promo','Promotion — midweek cashback · 18+ · T&Cs','12:00']]},
+ 4:{x:[['post','Brand — identity','09:00'],['post','Sportsbook — weekend preview','14:00'],['post','Engagement — poll','18:00'],['post','Brand — lifestyle / culture','22:00']],
+    ig:[['post','Sportsbook — weekend preview','17:00'],['story','Countdown to fixtures','11:00'],['story','Engagement','15:00'],['story','Brand','20:00']],
+    fbm:[['post','Sportsbook — weekend preview','14:00'],['story','Countdown','19:00']],
+    fbs:[['post','Quiz','10:00'],['post','Match promo — weekend preview','16:00'],['story','Sport news snippet','13:00']],
+    tg:[['promo','Promotion — sportsbook boost · 18+ · T&Cs','12:00']]},
+ 5:{x:[['post','Brand — brand world','09:00'],['post','Sportsbook — weekend fixtures','13:00'],['post','Engagement — hype','16:00'],['post','Brand — culture','19:00'],['post','Engagement — weekend hype','23:30']],
+    ig:[['post','Brand — identity / lifestyle','16:00'],['post','Casino game — game of the week','20:00'],['story','Engagement','12:00'],['story','Brand','17:00'],['story','Fixtures / odds','21:00']],
+    fbm:[['post','Brand — identity / lifestyle','15:00'],['story','Engagement','13:00'],['story','Brand','19:00']],
+    fbs:[['post','Sport news','10:00'],['post','Match promo — weekend fixtures','15:00'],['post','Quiz','18:00'],['story','Poll','12:00'],['story','Preview','20:00']],
+    tg:[['promo','Promotion — weekend deposit offer · 18+ · T&Cs','16:00']]},
+ 6:{x:[['post','Sportsbook — matchday lines','11:00'],['post','Brand — matchday culture','14:00'],['post','Sportsbook — live reactions','17:00'],['post','Engagement — live poll','20:00'],['post','Sportsbook — results','23:00']],
+    ig:[['post','Sportsbook — matchday','14:00'],['post','Brand — matchday culture','19:00'],['story','Live poll','12:00'],['story','Reactions','16:00'],['story','Game spotlight','21:00']],
+    fbm:[['post','Sportsbook — matchday','17:00'],['story','Reactions','13:00'],['story','Brand','20:00']],
+    fbs:[['post','Match promo — pre-match','12:00'],['post','Post-match — live/results','16:00'],['post','Post-match — recap','21:00'],['story','Live poll','14:00'],['story','Reactions','20:00']],
+    tg:[['promo','Promotion — matchday free bet · 18+ · T&Cs','14:00']]},
+};
+var PORDER=['x','ig','fbm','fbs','tg'];
+var PLABEL={x:'X — MYBC',ig:'Instagram — MYBC',fbm:'Facebook — MYBC',fbs:'Facebook — sport news',tg:'Telegram — promo'};
+var DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+var KINDS=['post','story','promo'];
+var STATUSES=['Planned','In design','Scheduled','Posted','Skipped'];
+
+function seedRows(){
+  var arr=[];
+  for(var d=1; d<=31; d++){
+    var dow=new Date(2026,6,d).getDay();
+    var tpl=T[dow];
+    PORDER.forEach(function(p){
+      (tpl[p]||[]).forEach(function(it, idx){
+        arr.push({id:'r'+d+'-'+p+'-'+idx, day:d, dow:dow, plat:p, kind:it[0], type:it[1], time:it[2], status:'Planned', notes:'', image_url:null});
+      });
+    });
+  }
+  return arr;
+}
+
+var rows=[];
+
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function tkey(t){ return (t && /^\d/.test(t)) ? t : '99:99'; }
+
+function creativeInner(r){
+  if(r.image_url){
+    return '<span class="thumb-wrap"><img class="thumb" src="'+esc(r.image_url)+'" data-id="'+r.id+'" alt="creative"><button class="rm-img" data-id="'+r.id+'" title="Remove image">✕</button></span>';
+  }
+  return '<button class="add-img" data-id="'+r.id+'" title="Add PNG/JPG">＋</button>';
+}
+
+function rowHtml(r, label){
+  var kindSel='<select class="kind" data-id="'+r.id+'" data-field="kind">'+KINDS.map(function(k){return '<option value="'+k+'"'+(k===r.kind?' selected':'')+'>'+(k==='post'?'Post':k==='story'?'Story':'Promo')+'</option>';}).join('')+'</select>';
+  var stSel='<select class="st" data-id="'+r.id+'" data-field="status" data-v="'+esc(r.status)+'">'+STATUSES.map(function(s){return '<option'+(s===r.status?' selected':'')+'>'+s+'</option>';}).join('')+'</select>';
+  return '<tr class="post'+(r.kind==='promo'?' promo':'')+'" data-plat="'+r.plat+'" data-status="'+esc(r.status)+'">'+
+    '<td class="plat"><span class="pchip '+r.plat+'">'+esc(PLABEL[r.plat])+'</span></td>'+
+    '<td class="slot" title="'+label+'">'+kindSel+'</td>'+
+    '<td class="type"><input value="'+esc(r.type)+'" data-id="'+r.id+'" data-field="type" placeholder="content type…"></td>'+
+    '<td class="time"><input value="'+esc(r.time)+'" data-id="'+r.id+'" data-field="time" placeholder="--:--"></td>'+
+    '<td class="status">'+stSel+'</td>'+
+    '<td class="creative" id="cre-'+r.id+'">'+creativeInner(r)+'</td>'+
+    '<td class="notes"><input placeholder="caption / asset link / owner…" value="'+esc(r.notes)+'" data-id="'+r.id+'" data-field="notes"></td>'+
+    '<td class="del"><button class="del-btn" data-del="'+r.id+'" title="Delete this post">🗑</button></td>'+
+    '</tr>';
+}
+
+function render(){
+  var cal=document.getElementById('cal'); cal.innerHTML='';
+  var week=0;
+  for(var d=1; d<=31; d++){
+    var dow=new Date(2026,6,d).getDay();
+    if(d===1 || dow===1){ week++; cal.insertAdjacentHTML('beforeend','<div class="weekrow"><span class="wk">Week '+week+'</span><span class="hr"></span></div>'); }
+    var weekend=(dow===0||dow===6);
+    var dayRows=rows.filter(function(r){return r.day===d;}).sort(function(a,b){
+      var pa=PORDER.indexOf(a.plat), pb=PORDER.indexOf(b.plat);
+      if(pa!==pb) return pa-pb;
+      return tkey(a.time).localeCompare(tkey(b.time));
+    });
+    var counters={};
+    var body=dayRows.map(function(r){
+      var label;
+      if(r.kind==='post'){ counters[r.plat]=(counters[r.plat]||0)+1; label='Post '+counters[r.plat]; }
+      else if(r.kind==='story'){ label='Story'; }
+      else { label='Promo'; }
+      return rowHtml(r, label);
+    }).join('');
+    var tag = weekend ? '<span class="dtag peak">Peak</span>' : '<span class="dtag">Weekday</span>';
+    var addbar='<div class="addbar"><span class="lbl">Add post:</span>'+
+      PORDER.map(function(p){return '<button class="ab '+p+'" data-add="'+p+'" data-day="'+d+'">+ '+PLABEL[p].split(' — ')[0]+(p==='tg'?' promo':'')+'</button>';}).join('')+
+      '</div>';
+    cal.insertAdjacentHTML('beforeend',
+      '<div class="day'+(weekend?' weekend':'')+'">'+
+        '<div class="dayhead"><span class="dlabel">Day '+d+'<span>'+DN[dow]+' · Jul '+d+'</span></span>'+tag+'</div>'+
+        '<table><tbody>'+body+'</tbody></table>'+ addbar +
+      '</div>');
+  }
+  applyFilters();
+}
+
+function updateCreativeCell(id){
+  var r=rows.find(function(x){return x.id===id;}); if(!r) return;
+  var cell=document.getElementById('cre-'+id); if(cell) cell.innerHTML=creativeInner(r);
+}
+
+/* ============================================================
+   Cloud persistence  (Supabase)
+   ============================================================ */
+function rowPayload(r){
+  return {id:r.id, day:r.day, dow:r.dow, plat:r.plat, kind:r.kind, type:r.type,
+          time:r.time, status:r.status, notes:r.notes, image_url:r.image_url||null,
+          updated_at:new Date().toISOString()};
+}
+
+var saveTimers={};
+function queueSave(r){
+  flashSaving();
+  clearTimeout(saveTimers[r.id]);
+  saveTimers[r.id]=setTimeout(function(){ upsertRow(r); }, 400);
+}
+async function upsertRow(r){
+  var {error}=await sb.from(TABLE).upsert(rowPayload(r));
+  if(error){ console.error('save', error); flashErr(); } else { flash(); }
+}
+
+var flashT;
+function setSaved(txt, cls){ var s=document.getElementById('saved'); s.textContent=txt; s.className='saved show'+(cls?' '+cls:''); }
+function flashSaving(){ clearTimeout(flashT); setSaved('saving…'); }
+function flash(){ setSaved('saved ✓'); clearTimeout(flashT); flashT=setTimeout(function(){document.getElementById('saved').classList.remove('show');},1200); }
+function flashErr(){ setSaved('save failed — check connection','err'); }
+
+/* edits */
+document.addEventListener('input', function(e){
+  var t=e.target; if(!t.dataset||!t.dataset.id||!t.dataset.field) return;
+  var r=rows.find(function(x){return x.id===t.dataset.id;}); if(!r) return;
+  r[t.dataset.field]=t.value;
+  if(t.dataset.field==='status'){ t.setAttribute('data-v',t.value); var tr=t.closest('tr'); if(tr) tr.setAttribute('data-status',t.value); applyFilters(); queueSave(r); return; }
+  if(t.dataset.field==='kind'){ upsertRow(r); render(); return; }
+  queueSave(r);
+});
+
+/* add / delete / images (delegated clicks) */
+var imgTargetId=null;
+document.addEventListener('click', function(e){
+  var addBtn=e.target.closest('[data-add]');
+  if(addBtn){ addRow(parseInt(addBtn.dataset.day,10), addBtn.dataset.add); return; }
+  var delBtn=e.target.closest('[data-del]');
+  if(delBtn){ deleteRow(delBtn.dataset.del); return; }
+  var add=e.target.closest('.add-img');
+  if(add){ imgTargetId=add.dataset.id; var fi=document.getElementById('fileInput'); fi.value=''; fi.click(); return; }
+  var th=e.target.closest('img.thumb');
+  if(th){ var rr=rows.find(function(x){return x.id===th.dataset.id;}); if(rr) openLB(rr.image_url); return; }
+  var rm=e.target.closest('.rm-img');
+  if(rm){ removeImage(rm.dataset.id); return; }
+});
+
+async function addRow(day, plat){
+  var id='c'+Date.now()+Math.floor(Math.random()*10000);
+  var kind = plat==='tg' ? 'promo' : 'post';
+  var r={id:id, day:day, dow:new Date(2026,6,day).getDay(), plat:plat, kind:kind, type:'', time:'', status:'Planned', notes:'', image_url:null};
+  rows.push(r); render();
+  var el=document.querySelector('input[data-id="'+id+'"][data-field="type"]'); if(el) el.focus();
+  await upsertRow(r);
+}
+async function deleteRow(id){
+  if(!confirm('Delete this post?')) return;
+  var r=rows.find(function(x){return x.id===id;});
+  rows=rows.filter(function(x){return x.id!==id;});
+  render();
+  if(r && r.image_url){ try{ await sb.storage.from(BUCKET).remove([id+'.jpg']); }catch(e){} }
+  var {error}=await sb.from(TABLE).delete().eq('id',id);
+  if(error){ console.error('delete', error); flashErr(); } else { flash(); }
+}
+
+/* image processing + upload to Storage */
+document.getElementById('fileInput').addEventListener('change', function(e){
+  var f=e.target.files && e.target.files[0]; if(!f||!imgTargetId) return;
+  var id=imgTargetId; imgTargetId=null;
+  uploadImage(id, f);
+});
+async function uploadImage(id, file){
+  var cell=document.getElementById('cre-'+id); var btn=cell&&cell.querySelector('.add-img'); if(btn) btn.classList.add('busy');
+  flashSaving();
+  try{
+    var blob=await processImageToBlob(file);
+    var path=id+'.jpg';
+    var up=await sb.storage.from(BUCKET).upload(path, blob, {upsert:true, contentType:'image/jpeg'});
+    if(up.error) throw up.error;
+    var pub=sb.storage.from(BUCKET).getPublicUrl(path);
+    var url=pub.data.publicUrl + '?t=' + Date.now();
+    var r=rows.find(function(x){return x.id===id;}); if(!r) return;
+    r.image_url=url; updateCreativeCell(id);
+    await upsertRow(r);
+  }catch(err){ console.error('image', err); flashErr(); alert('Image upload failed: '+(err.message||err)); }
+}
+async function removeImage(id){
+  var r=rows.find(function(x){return x.id===id;}); if(!r) return;
+  r.image_url=null; updateCreativeCell(id);
+  try{ await sb.storage.from(BUCKET).remove([id+'.jpg']); }catch(e){}
+  await upsertRow(r);
+}
+function processImageToBlob(file){
+  return new Promise(function(resolve){
+    var reader=new FileReader();
+    reader.onload=function(ev){
+      var img=new Image();
+      img.onload=function(){
+        var max=1000, w=img.width, h=img.height;
+        if(w>max||h>max){ if(w>=h){ h=Math.round(h*max/w); w=max; } else { w=Math.round(w*max/h); h=max; } }
+        try{
+          var c=document.createElement('canvas'); c.width=w; c.height=h;
+          c.getContext('2d').drawImage(img,0,0,w,h);
+          c.toBlob(function(b){ resolve(b||file); },'image/jpeg',0.85);
+        }catch(err){ resolve(file); }
+      };
+      img.onerror=function(){ resolve(file); };
+      img.src=ev.target.result;
+    };
+    reader.onerror=function(){ resolve(file); };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ============================================================
+   Live sync  (Supabase realtime)
+   ============================================================ */
+function isTyping(){ var a=document.activeElement; return !!(a && (a.tagName==='INPUT'||a.tagName==='SELECT')); }
+function subscribeRealtime(){
+  sb.channel('cal-rows')
+    .on('postgres_changes', {event:'*', schema:'public', table:TABLE}, function(payload){
+      applyRemote(payload);
+    })
+    .subscribe();
+}
+function applyRemote(payload){
+  var evt=payload.eventType, nw=payload.new, od=payload.old;
+  if(evt==='DELETE'){
+    var oid=od && od.id; if(!oid) return;
+    if(!rows.some(function(r){return r.id===oid;})) return;
+    rows=rows.filter(function(r){return r.id!==oid;});
+    if(!isTyping()) render();
+    return;
+  }
+  if(!nw||!nw.id) return;
+  var existing=rows.find(function(r){return r.id===nw.id;});
+  var active=document.activeElement;
+  var editingId=active&&active.dataset?active.dataset.id:null;
+  if(existing){
+    if(editingId===nw.id) return;           // don't stomp a row this user is editing
+    // no change? skip re-render churn
+    var changed=['day','dow','plat','kind','type','time','status','notes','image_url'].some(function(k){return existing[k]!==nw[k];});
+    if(!changed) return;
+    Object.keys(nw).forEach(function(k){ existing[k]=nw[k]; });
+  } else {
+    rows.push(nw);
+  }
+  if(!isTyping()) render();
+}
+
+/* lightbox */
+function openLB(src){ if(!src) return; document.getElementById('lbImg').src=src; document.getElementById('lightbox').classList.add('show'); }
+function closeLB(){ document.getElementById('lightbox').classList.remove('show'); document.getElementById('lbImg').src=''; }
+document.getElementById('lightbox').addEventListener('click', function(e){ if(e.target.id==='lightbox') closeLB(); });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeLB(); });
+
+/* filters */
+function applyFilters(){
+  var fp=document.getElementById('fPlat').value, fs=document.getElementById('fStatus').value;
+  document.querySelectorAll('tr.post').forEach(function(tr){
+    var ok=(!fp||tr.dataset.plat===fp)&&(!fs||tr.dataset.status===fs);
+    tr.classList.toggle('hide',!ok);
+  });
+}
+document.getElementById('fPlat').addEventListener('change',applyFilters);
+document.getElementById('fStatus').addEventListener('change',applyFilters);
+
+/* CSV */
+function exportCSV(){
+  var sorted=rows.slice().sort(function(a,b){
+    if(a.day!==b.day) return a.day-b.day;
+    var pa=PORDER.indexOf(a.plat), pb=PORDER.indexOf(b.plat);
+    if(pa!==pb) return pa-pb;
+    return tkey(a.time).localeCompare(tkey(b.time));
+  });
+  var counters={};
+  var head=['Date','Day','Day type','Platform','Slot','Content type','Time (UTC)','Status','Has image','Image URL','Notes'];
+  var lines=[head.join(',')];
+  sorted.forEach(function(r){
+    var key=r.day+'-'+r.plat, label;
+    if(r.kind==='post'){ counters[key]=(counters[key]||0)+1; label='Post '+counters[key]; }
+    else if(r.kind==='story') label='Story'; else label='Promo';
+    var weekend=(r.dow===0||r.dow===6);
+    var vals=['Jul '+r.day, DN[r.dow], weekend?'Peak':'Weekday', PLABEL[r.plat], label, r.type, r.time, r.status, r.image_url?'yes':'', r.image_url||'', r.notes];
+    lines.push(vals.map(function(v){ v=(''+v).replace(/"/g,'""'); return /[",\n]/.test(v)?'"'+v+'"':v; }).join(','));
+  });
+  var blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='mybc-content-calendar-july2026.csv'; a.click();
+}
+
+async function resetEdits(){
+  if(!confirm('Reset everything — for EVERYONE — back to the original plan? This deletes all added/edited posts from the cloud.')) return;
+  document.getElementById('loading').classList.remove('hide');
+  document.getElementById('loading').textContent='resetting…';
+  await sb.from(TABLE).delete().neq('id','');
+  rows=seedRows();
+  await sb.from(TABLE).insert(rows.map(rowPayload));
+  render();
+  document.getElementById('loading').classList.add('hide');
+  flash();
+}
+
+/* ============================================================
+   Boot
+   ============================================================ */
+async function init(){
+  var res=await sb.from(TABLE).select('*');
+  if(res.error){
+    document.getElementById('loading').textContent='connection error — see console';
+    console.error('load', res.error);
+    return;
+  }
+  rows=res.data||[];
+  if(!rows.length){
+    rows=seedRows();
+    var ins=await sb.from(TABLE).insert(rows.map(rowPayload));
+    if(ins.error) console.error('seed', ins.error);
+  }
+  render();
+  subscribeRealtime();
+  document.getElementById('loading').classList.add('hide');
+}
+init();
+</script>
+</body>
+</html>
